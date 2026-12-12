@@ -1,6 +1,8 @@
 // Demo application backend:
 //   POST /api/apply -> validate lead, upsert contact in GHL, add to workflow,
-//                      send the verified server Lead event, mint thank-you token.
+//                      send the verified server Lead event, mint thank-you token. The /team page's form
+//                      sends form_context 'team' + page_variant (?v=): tag team-demo-request, a note line
+//                      and form_context in the Lead custom_data; content_name stays demo_application_submitted.
 //   POST /api/ai-scan -> store a scan request, then best-effort CRM + AIScanRequest.
 //   POST /api/ads-apply -> the paid ads page's application: the same pipeline (store, CRM, Meta) under its own
 //                         profile (PAID_ADS_PROFILE): KV prefix ads_apply, tag paid-ads-request, PaidAdsApplication.
@@ -53,6 +55,8 @@ import { PROJECT_GOAL_CHOICES, WEBSITE_SMS_CONSENT } from '../../../shared/deale
 import { WEBSITE_API_PATH, WEBSITE_ERROR_ID, WEBSITE_PATH, WEBSITE_SUCCESS_ID } from '../../../shared/dealer-websites-route.js';
 
 const ROLE_CHOICES = ['Owner', 'Manager', 'Sales Rep'];
+const TEAM_FORM_CONTEXT = 'team';
+const TEAM_APPLY_TAG = 'team-demo-request';
 const VEHICLE_COUNT_CHOICES = ['1-50', '51-150', '151+'];
 const APPLY_IP_HOURLY = 12;
 const APPLY_IP_DAILY = 30;
@@ -740,6 +744,9 @@ async function handleApply(request, env, corsHeaders, ctx) {
   const role = clean(body.role, 40);
   const inventoryUrl = normalizeWebsite(body.inventoryUrl);
   const vehicleCount = clean(body.vehicleCount, 24);
+  // Only the /team form sends these; every other form stays exactly as before.
+  const formContext = clean(body.form_context, 16) === TEAM_FORM_CONTEXT ? TEAM_FORM_CONTEXT : '';
+  const pageVariant = formContext ? (clean(body.page_variant, 8).toLowerCase().match(/^[a-z0-9]{1,8}$/)?.[0] || '') : '';
   const smsConsent = body.smsConsent === true;
   const consentTimestamp = normalizeIso(body.consentTimestamp);
   const submissionTimestamp = new Date().toISOString();
@@ -811,6 +818,8 @@ async function handleApply(request, env, corsHeaders, ctx) {
     role,
     inventoryUrl,
     vehicleCount,
+    formContext,
+    pageVariant,
     smsConsent,
     consentTimestamp,
     submissionTimestamp,
@@ -863,6 +872,19 @@ async function handleApply(request, env, corsHeaders, ctx) {
       applyState = await rememberApplySubmissionProgress(env, submissionId, {
         status: 'custom_fields_updated',
         customFieldsUpdated: true,
+      }, applyState);
+    }
+  }
+
+  // Added before the workflow enrolment, so the workflow can already see it. Best effort, like the note.
+  if (lead.formContext === TEAM_FORM_CONTEXT && !applyState?.teamTagAdded) {
+    const tagged = await addGhlContactTags(env, config, contactId, [TEAM_APPLY_TAG]);
+    if (!tagged.ok) {
+      console.error('[api/apply] GHL team tag failed', tagged.status, tagged.detail);
+    } else {
+      applyState = await rememberApplySubmissionProgress(env, submissionId, {
+        status: 'team_tag_added',
+        teamTagAdded: true,
       }, applyState);
     }
   }
@@ -1267,6 +1289,13 @@ async function addContactToWorkflow(env, config, contactId) {
   });
 }
 
+async function addGhlContactTags(env, config, contactId, tags) {
+  return ghlRequest(env, config, `/contacts/${encodeURIComponent(contactId)}/tags`, {
+    method: 'POST',
+    body: JSON.stringify({ tags }),
+  });
+}
+
 async function createGhlApplicationNote(env, config, contactId, lead) {
   return ghlRequest(env, config, `/contacts/${encodeURIComponent(contactId)}/notes`, {
     method: 'POST',
@@ -1321,7 +1350,8 @@ async function recordLeadEvent({
   const alreadySeen = await wasEventSeen(env, eventId).catch(() => false);
   if (alreadySeen) return;
 
-  await markEventSeen(env, eventId).catch(() => {});
+  // The 'already sent' marker is written only after Meta accepted the Lead (in sendPromise below), so a failed
+  // send is never remembered as sent. With SEND_WORKER_LEAD_CAPI 'false' nothing is sent and it is written at once.
   const keys = attributionKeys(lead.utms);
   const hour = new Date().getUTCHours().toString().padStart(2, '0');
   await Promise.all([
@@ -1355,7 +1385,10 @@ async function recordLeadEvent({
     console.error('[api/apply] lead analytics write failed', String(err).slice(0, 200));
   });
 
-  if (env.SEND_WORKER_LEAD_CAPI === 'false') return;
+  if (env.SEND_WORKER_LEAD_CAPI === 'false') {
+    await markEventSeen(env, eventId).catch(() => {});
+    return;
+  }
 
   const capiEvent = buildEvent({
     name: 'Lead',
@@ -1371,12 +1404,18 @@ async function recordLeadEvent({
       dealership_name: lead.dealershipName,
       role: lead.role,
       vehicle_count: lead.vehicleCount,
+      ...(lead.formContext === TEAM_FORM_CONTEXT ? { form_context: TEAM_FORM_CONTEXT } : {}),
       ...lead.utms,
     },
   });
 
   const sendPromise = (async () => {
-    const result = await sendEvents(env, [capiEvent], { testEventCode: metaTestEventCode });
+    let result = await sendEvents(env, [capiEvent], { testEventCode: metaTestEventCode });
+    // One retry with the same event (same event_id), so Meta dedups it if the first send did land.
+    if (!result.ok && result.reason !== 'missing_credentials') {
+      result = await sendEvents(env, [capiEvent], { testEventCode: metaTestEventCode });
+    }
+    if (result.ok) await markEventSeen(env, eventId).catch(() => {});
     if (result.ok && env.ENRICH_KNOWN_VISITOR_MATCHING === 'true' && lead.vid) {
       const existing = await lookupVisitor(env, lead.vid).catch(() => null);
       await rememberVisitor(env, lead.vid, {
@@ -1519,6 +1558,7 @@ function buildApplicationNoteBody(lead) {
   const utms = lead.ghlUtms || lead.utms || {};
   const lines = [
     'AutoLander demo application received',
+    ...(lead.formContext === TEAM_FORM_CONTEXT ? [`Team page application (v=${lead.pageVariant || 'a'})`] : []),
     '',
     'Applicant',
     noteLine('Full name', lead.fullName),

@@ -17,6 +17,9 @@ import {
 import { formatPhoneInput, isValidEmail, isValidPhone } from '../lib/contact.js';
 
 const ROLES = ['Owner', 'Manager', 'Sales Rep'];
+// The /team form's wording for the same three roles. Only the labels change: the value sent stays
+// Owner / Manager / Sales Rep (the Worker and the Meta custom conversions match on it).
+const TEAM_ROLE_LABELS = { Owner: 'Owner / Dealer principal', Manager: 'GM / Sales manager', 'Sales Rep': 'Salesperson' };
 const VEHICLE_COUNTS = ['1-50', '51-150', '151+'];
 
 const initialForm = {
@@ -44,7 +47,10 @@ function normalizeWebsite(value) {
   }
 }
 
-export default function DemoApplication({ onClose }) {
+// formContext 'team' (the /team page): team title, subtitle and role labels, and form_context + page_variant
+// (the ?v= headline) in the /api/apply payload. Without it (the homepage) the form is unchanged.
+export default function DemoApplication({ onClose, formContext = '', pageVariant = '' }) {
+  const isTeam = formContext === 'team';
   const [phase, setPhase] = useState('capture');
   const [form, setForm] = useState(initialForm);
   const [formError, setFormError] = useState('');
@@ -99,6 +105,8 @@ export default function DemoApplication({ onClose }) {
         inventoryUrl,
         consentTimestamp: new Date().toISOString(),
         submissionId,
+        formContext,
+        pageVariant,
       });
 
       if (res.ok) {
@@ -158,10 +166,12 @@ export default function DemoApplication({ onClose }) {
             Reviewed by our team
           </div>
           <h2 className="text-2xl font-black uppercase italic tracking-tight text-white">
-            Apply for demo
+            {isTeam ? 'Book your free team demo' : 'Apply for demo'}
           </h2>
           <p className="mt-2 text-sm font-medium leading-relaxed text-slate-400">
-            Submit your information. If AutoLander is a fit, we will reach out with the next steps.
+            {isTeam
+              ? 'Send this and pick your time from the text we send you.'
+              : 'Submit your information. If AutoLander is a fit, we will reach out with the next steps.'}
           </p>
         </div>
 
@@ -228,7 +238,7 @@ export default function DemoApplication({ onClose }) {
                           active ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        {role}
+                        {isTeam ? TEAM_ROLE_LABELS[role] : role}
                       </button>
                     );
                   })}

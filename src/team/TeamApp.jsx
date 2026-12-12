@@ -210,7 +210,7 @@ export default function TeamApp({ prerendered = false, restHtml = '', variant: p
       {isApplicationOpen && (
         <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Book your free team demo" tabIndex={-1} className="outline-none">
           <Suspense fallback={<DemoApplicationFallback onClose={closeDemoApplication} />}>
-            <DemoApplication onClose={closeDemoApplication} />
+            <DemoApplication onClose={closeDemoApplication} formContext="team" pageVariant={variant} />
           </Suspense>
         </div>
       )}

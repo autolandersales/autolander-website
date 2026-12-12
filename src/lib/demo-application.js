@@ -41,6 +41,8 @@ export async function submitApplication({
   consentTimestamp,
   submissionId,
   company,
+  formContext = '',
+  pageVariant = '',
 }) {
   const organicAttribution = readOrganicAttribution();
   const attribution = getAttributionPayload();
@@ -69,6 +71,8 @@ export async function submitApplication({
       consentTimestamp,
       submissionId,
       company,
+      // Only the /team form sets formContext; the homepage payload carries neither key.
+      ...(formContext ? { form_context: formContext, page_variant: pageVariant } : {}),
       userAgent: navigator.userAgent || '',
       attribution,
       organic_attribution: organicAttribution || {},

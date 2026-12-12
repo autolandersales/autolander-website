@@ -415,7 +415,7 @@ export function DemoSection({ onBook, onWarm }) {
         <div>
           <Eyebrow>Your free team demo</Eyebrow>
           <SectionHeading className="mt-5">Five free posts. <Grad>If one of them sells,</Grad> you’re already ahead.</SectionHeading>
-          <p className="mt-6 text-lg leading-relaxed text-slate-300">30 minutes, no slides. We look at your inventory link before the call, so the demo runs on your own cars, live on Marketplace while you watch. Bring whoever else signs off: your GM, a partner or your sales manager.</p>
+          <p className="mt-6 text-lg leading-relaxed text-slate-300">15 minutes, no slides. We look at your inventory link before the call, so the demo runs on your own cars, live on Marketplace while you watch. Bring whoever else signs off: your GM, a partner or your sales manager.</p>
           <div className="mt-8 hidden lg:block">
             <DemoButton onBook={onBook} onWarm={onWarm} className={PRIMARY_CTA}>Book your free team demo</DemoButton>
           </div>

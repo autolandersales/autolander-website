@@ -144,8 +144,8 @@ export const SUBS = {
 // Hooks that sell the manager view: their hero's second button plays the dashboard clip, not AutoPilot.
 export const MANAGER_VIEW_VARIANTS = ['b', '41', '49', '50'];
 
-export const EYEBROW = 'For dealers, GMs and sales managers · 3+ salespeople';
-export const DEMO_LINE = 'Free 30-minute demo: we post up to 5 of your own cars while you watch. If one of them sells, you’re already ahead.';
+export const EYEBROW = 'Facebook Marketplace on AutoPilot · for dealers, GMs and sales managers with 3+ salespeople';
+export const DEMO_LINE = 'Free 15-minute demo: we post up to 5 of your own cars while you watch. If one of them sells, you’re already ahead.';
 export const CHIPS = [
   'More than 200 dealerships on AutoLander',
   '5 free posts in your demo',
@@ -161,7 +161,7 @@ export const TIERS = [
 ];
 
 export const PLAN_LINES = [
-  'Everything in Pro',
+  'Each rep’s plan, plus the Manager Dashboard, team presence and post attribution',
   'Minimum 3 Seats, Any Tier Mix',
   'Starter $39 • Growth $59 • Pro $79 per seat',
   'Live Manager Dashboard',
@@ -247,7 +247,7 @@ export const FAQ = [
 export const FINAL_CTA = {
   headingLead: 'Your salespeople won’t post tonight.',
   headingAccent: 'AutoPilot will.',
-  body: '30 minutes on your own inventory: we post up to 5 of your cars while you watch, walk you through AutoPilot and the Manager Dashboard, and price your team. Five free posts. If one of them sells, you’re already ahead.',
+  body: '15 minutes on your own inventory: we post up to 5 of your cars while you watch, walk you through AutoPilot and the Manager Dashboard, and price your team. Five free posts. If one of them sells, you’re already ahead.',
   button: 'Book your free team demo',
   formNote: '6 quick questions. Then pick your time from the link we send you.',
   chips: '5 free posts in your demo · No credit card · Month to month',
