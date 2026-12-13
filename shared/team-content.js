@@ -248,7 +248,7 @@ export const FINAL_CTA = {
   headingLead: 'Your salespeople won’t post tonight.',
   headingAccent: 'AutoPilot will.',
   body: '15 minutes on your own inventory: we post up to 5 of your cars while you watch, walk you through AutoPilot and the Manager Dashboard, and price your team. Five free posts. If one of them sells, you’re already ahead.',
-  button: 'Book your free team demo',
+  button: 'Book your free demo',
   formNote: '6 quick questions. Then pick your time from the link we send you.',
   chips: '5 free posts in your demo · No credit card · Month to month',
 };

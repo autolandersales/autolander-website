@@ -98,8 +98,6 @@ export default function SiteNav({
       ? 'Apply now'
     : isDealerWebsites
       ? 'Plan my website'
-    : page === 'team'
-      ? 'Book Team Demo'
       : 'Book Demo';
 
   const primaryClass = 'whitespace-nowrap rounded-xl bg-white px-3 py-2 text-xs font-bold text-black shadow-lg transition-all hover:bg-blue-500 hover:text-white active:scale-95 sm:px-4 sm:py-2.5 md:px-2 lg:px-4 lg:text-sm xl:px-6';

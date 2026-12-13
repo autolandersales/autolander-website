@@ -413,11 +413,11 @@ export function DemoSection({ onBook, onWarm }) {
     <section className="border-y border-white/5 bg-[#080808] py-20 lg:py-32">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 lg:grid-cols-2">
         <div>
-          <Eyebrow>Your free team demo</Eyebrow>
+          <Eyebrow>Your free demo</Eyebrow>
           <SectionHeading className="mt-5">Five free posts. <Grad>If one of them sells,</Grad> you’re already ahead.</SectionHeading>
           <p className="mt-6 text-lg leading-relaxed text-slate-300">15 minutes, no slides. We look at your inventory link before the call, so the demo runs on your own cars, live on Marketplace while you watch. Bring whoever else signs off: your GM, a partner or your sales manager.</p>
           <div className="mt-8 hidden lg:block">
-            <DemoButton onBook={onBook} onWarm={onWarm} className={PRIMARY_CTA}>Book your free team demo</DemoButton>
+            <DemoButton onBook={onBook} onWarm={onWarm} className={PRIMARY_CTA}>Book your free demo</DemoButton>
           </div>
         </div>
         <ol className="m-0 grid list-none gap-3 p-0">
@@ -557,7 +557,7 @@ export function PricingSection({ onBook, onWarm }) {
               onWarm={onWarm}
               className="mt-6 flex w-full items-center justify-center gap-3 whitespace-nowrap rounded-2xl bg-blue-600 px-4 py-5 font-display text-base font-extrabold uppercase italic tracking-tight text-white shadow-lg shadow-blue-600/30 transition-colors hover:bg-blue-500 active:scale-95 sm:px-8 sm:text-lg"
             >
-              Book a free team demo
+              Book your free demo
             </DemoButton>
           </div>
           <SeatCalculator />
@@ -666,7 +666,7 @@ export function TeamMobileCtaBar({ onBookDemo, onWarmDemo }) {
         onWarm={onWarmDemo}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-display text-base font-extrabold uppercase italic tracking-tight text-white shadow-lg shadow-blue-600/30 active:scale-[0.99]"
       >
-        Book your free team demo
+        Book your free demo
         <ArrowRight className="h-4 w-4" />
       </DemoButton>
       <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">

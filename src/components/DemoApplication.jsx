@@ -166,7 +166,7 @@ export default function DemoApplication({ onClose, formContext = '', pageVariant
             Reviewed by our team
           </div>
           <h2 className="text-2xl font-black uppercase italic tracking-tight text-white">
-            {isTeam ? 'Book your free team demo' : 'Apply for demo'}
+            {isTeam ? 'Book your free demo' : 'Apply for demo'}
           </h2>
           <p className="mt-2 text-sm font-medium leading-relaxed text-slate-400">
             {isTeam
