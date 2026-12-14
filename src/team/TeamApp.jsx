@@ -208,9 +208,9 @@ export default function TeamApp({ prerendered = false, restHtml = '', variant: p
         {live && <TeamMobileCtaBar onBookDemo={openDemoBooking} onWarmDemo={warmDemoApplication} />}
       </div>
       {isApplicationOpen && (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Book your free team demo" tabIndex={-1} className="outline-none">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Book your free demo" tabIndex={-1} className="outline-none">
           <Suspense fallback={<DemoApplicationFallback onClose={closeDemoApplication} />}>
-            <DemoApplication onClose={closeDemoApplication} />
+            <DemoApplication onClose={closeDemoApplication} formContext="team" pageVariant={variant} />
           </Suspense>
         </div>
       )}
