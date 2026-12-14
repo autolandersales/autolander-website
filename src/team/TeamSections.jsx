@@ -2,6 +2,8 @@ import ResponsiveImage from '../components/ResponsiveImage.jsx';
 import { TEAM_IMAGES } from '../../shared/page-images.js';
 import { IMAGE_CLASS, IMAGE_SIZES } from '../../shared/responsive-images.js';
 import { useEffect, useRef, useState } from 'react';
+import { trackableEmbed } from '../lib/youtube-progress.js';
+import { useClipProgress } from './use-clip-progress.js';
 import {
   CHIPS,
   DEMO_LINE,
@@ -39,6 +41,8 @@ const ShieldCheck = ({ className }) => (
 const MANAGER_VIEW_EMBED = 'https://www.youtube-nocookie.com/embed/i5uUB5OxIhk?start=425&end=455&autoplay=1&mute=1&rel=0&playsinline=1';
 // The demo's chapter 02:19 'Let AutoPilot handle the ongoing routine' (to 03:20); the poster is its 03:08 frame.
 const AUTOPILOT_EMBED = 'https://www.youtube-nocookie.com/embed/i5uUB5OxIhk?start=139&end=200&autoplay=1&mute=1&rel=0&playsinline=1';
+// The iframes mount only after Play, in the browser, so the page's own origin is always there for the iframe API.
+const embedSrc = (embed) => trackableEmbed(embed, typeof window === 'undefined' ? '' : window.location.origin);
 
 // Plain-text feed names, exactly as the homepage trust strip lists them (no third-party logos).
 const FEEDS = ['CarGurus', 'Cars.com', 'vAuto', 'DealerCenter', 'DealerTrack', 'VINCue', 'Tekion', 'CDK'];
@@ -264,6 +268,7 @@ export function ProblemSection() {
 
 export function HowItWorks({ autopilotOn = false, onPlayAutopilot }) {
   const frameRef = useRef(null);
+  useClipProgress(frameRef, autopilotOn, { embed: AUTOPILOT_EMBED, videoName: 'autopilot_run', contentName: 'team_page' });
   // After Play the button is gone: focus moves into the video instead of dropping to the page (audit F6).
   useEffect(() => {
     if (autopilotOn) frameRef.current?.focus({ preventScroll: true });
@@ -302,7 +307,7 @@ export function HowItWorks({ autopilotOn = false, onPlayAutopilot }) {
               <iframe
                 ref={frameRef}
                 className="absolute inset-0 h-full w-full"
-                src={AUTOPILOT_EMBED}
+                src={embedSrc(AUTOPILOT_EMBED)}
                 title="AutoLander demo: AutoPilot"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
@@ -337,6 +342,7 @@ const DASH_POINTS = [
 
 export function DashboardSection({ videoOn, onPlay }) {
   const frameRef = useRef(null);
+  useClipProgress(frameRef, videoOn, { embed: MANAGER_VIEW_EMBED, videoName: 'manager_view', contentName: 'team_page' });
   useEffect(() => {
     if (videoOn) frameRef.current?.focus({ preventScroll: true });
   }, [videoOn]);
@@ -354,7 +360,7 @@ export function DashboardSection({ videoOn, onPlay }) {
                 <iframe
                   ref={frameRef}
                   className="absolute inset-0 h-full w-full"
-                  src={MANAGER_VIEW_EMBED}
+                  src={embedSrc(MANAGER_VIEW_EMBED)}
                   title="AutoLander demo: the manager view"
                   allow="autoplay; encrypted-media; picture-in-picture"
                   allowFullScreen

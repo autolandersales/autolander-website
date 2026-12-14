@@ -53,7 +53,8 @@ export async function trackerModule({ facade = false, mode = 'production' } = {}
   const base = new URL('../src/lib/', import.meta.url);
   const unique = `?test=${crypto.randomUUID()}`;
   let source = await readFile(new URL('tracker.js', base), 'utf8');
-  for (const path of ['./identity.js', './tracking-qa.js', '../../shared/tracking-scope.js', '../../shared/meta-signal.js']) {
+  // No VITE_META_PIXEL_ID below, so the Pixel stays off here (test/website-tracking.test.js covers it on).
+  for (const path of ['./identity.js', './tracking-qa.js', './meta-pixel.js', '../../shared/tracking-scope.js', '../../shared/meta-signal.js']) {
     source = source.replaceAll(`'${path}'`, JSON.stringify(new URL(path + unique, base).href));
   }
   source = source.replaceAll('import.meta.env', JSON.stringify({ MODE: mode, VITE_CAPI_URL: 'https://autolander.ai' }));

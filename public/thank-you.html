@@ -68,12 +68,42 @@
         });
         var testEventCode = '';
         try { testEventCode = sessionStorage.getItem('al_test_event_code') || ''; } catch (e) {}
+
+        // Meta Pixel PageView beside the server PageView below, under the same event id, so Meta keeps one of the
+        // two (src/lib/meta-pixel.js does the same on the marketing pages). PageView only: the application's Lead
+        // was sent by the server when it was accepted, and this page never sends one. The bt token is already out
+        // of the address (first script), and the Pixel loads with the page's other async scripts, off the paint path.
+        // Its own try: nothing in the Pixel block may ever cost the server PageView after it.
+        try {
+        var pixelId = '2087440198847151';
+        (function (f, b) {
+          if (f.fbq) return;
+          var n = f.fbq = function () { if (n.callMethod) n.callMethod.apply(n, arguments); else n.queue.push(arguments); };
+          if (!f._fbq) f._fbq = n;
+          n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+          var t = b.createElement('script'); t.async = true; t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          b.head.appendChild(t);
+        })(window, document);
+        window.fbq.disablePushState = true;
+        var vid = readCookie('al_vid');
+        var externalId = /^v_[a-z0-9]{12,40}$/i.test(vid) ? pixelId + ':' + vid.toLowerCase() : '';
+        (externalId && window.crypto && crypto.subtle
+          ? crypto.subtle.digest('SHA-256', new TextEncoder().encode(externalId)).then(function (buffer) {
+            return Array.prototype.map.call(new Uint8Array(buffer), function (byte) { return ('0' + byte.toString(16)).slice(-2); }).join('');
+          })
+          : Promise.resolve('')
+        ).catch(function () { return ''; }).then(function (hashed) {
+          window.fbq('init', pixelId, hashed ? { external_id: hashed } : {});
+          window.fbq('track', 'PageView', {}, { eventID: pageViewId });
+        }).catch(function () {});
+        } catch (e) {}
+
         fetch(WORKER + '/capi/track', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           mode: 'cors', credentials: 'omit', keepalive: true,
           body: JSON.stringify({
             event: 'PageView', eventId: pageViewId, eventTime: Math.floor(Date.now() / 1000),
-            channel: 'server_only', testEventCode: testEventCode,
+            channel: 'browser_and_server', testEventCode: testEventCode,
             sourceUrl: redact(location.href), vid: readCookie('al_vid'), fbp: fbp, fbc: fbc,
             fbclid: fbclid || firstTouch.fbclid || '', firstTouch: firstTouch, utms: firstTouch,
             page: { landing_page: firstTouch.landing_page || '', current_page: redact(location.href),
@@ -82,7 +112,7 @@
         }).catch(function () {});
       } catch (e) {} })();
     </script>
-    <!-- End Meta CAPI PageView -->
+    <!-- End Meta CAPI PageView + Pixel PageView -->
 
     <style>
       *,

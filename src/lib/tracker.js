@@ -1,11 +1,13 @@
 import { isNoTrackPath, redactTrackingValue } from '../../shared/tracking-scope.js';
 import { readQaTestEventCode } from './tracking-qa.js';
 import { getAttributionPayload, getFbCookies, getVisitorId } from './identity.js';
+import { pixelEvent, startPixel } from './meta-pixel.js';
 import {
   isProductionMetaUrl,
 } from '../../shared/meta-signal.js';
 
 const CAPI_URL = (import.meta.env.VITE_CAPI_URL || import.meta.env.VITE_CHAT_API_URL || '').replace(/\/+$/, '');
+const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '';
 const isBrowser = typeof window !== 'undefined';
 
 // Only production trackable pages emit server events.
@@ -21,13 +23,13 @@ export function newEventId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-async function sendToCapi(event, params, { eventId, userData } = {}) {
+async function sendToCapi(event, params, { eventId, userData, channel = 'server_only' } = {}) {
   if (TRACKING_DISABLED || !CAPI_URL || !isBrowser) return;
   try {
     const attribution = getAttributionPayload();
     const testEventCode = readQaTestEventCode();
     const payload = redactTrackingValue({
-      channel: 'server_only',
+      channel,
       ...(testEventCode ? { testEventCode } : {}),
       event,
       eventId,
@@ -54,16 +56,22 @@ async function sendToCapi(event, params, { eventId, userData } = {}) {
   }
 }
 
-export function track(event, params = {}, opts = {}) {
+// The browser Pixel's copy goes first, under the same event id as the server copy, so Meta keeps one of the two
+// (meta-pixel.js). Events the browser never sends, and pages without the Pixel, stay server-only as before.
+function send(event, params, opts) {
   const eventId = opts.eventId || newEventId();
-  void sendToCapi(event, params, { eventId, userData: opts.userData });
+  const browser = !TRACKING_DISABLED && startPixel({ pixelId: PIXEL_ID, visitorId: getVisitorId() })
+    && pixelEvent(event, params, eventId);
+  void sendToCapi(event, params, { eventId, userData: opts.userData, channel: browser ? 'browser_and_server' : 'server_only' });
   return eventId;
 }
 
+export function track(event, params = {}, opts = {}) {
+  return send(event, params, opts);
+}
+
 export function trackCustom(event, params = {}, opts = {}) {
-  const eventId = opts.eventId || newEventId();
-  void sendToCapi(event, params, { eventId, userData: opts.userData });
-  return eventId;
+  return send(event, params, opts);
 }
 
 export function pageView() {

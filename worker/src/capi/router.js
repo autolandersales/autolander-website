@@ -231,7 +231,9 @@ export async function handleCapi(request, env, corsHeaders, ctx) {
         testEventCode: env.META_TEST_EVENT_CODE ? String(env.META_TEST_EVENT_CODE) : null,
         graphVersion: META_GRAPH_VERSION,
         zarazMode: await readZarazMode(env),
-        browserPixel: false,
+        // The site fires the Meta Pixel beside the server copy of PageView, ViewContent, EngagedVisit,
+        // ApplicationOpened and VideoProgress on its marketing pages (src/lib/meta-pixel.js). Lead stays server-only.
+        browserPixel: true,
         sendsWorkerLead: env.SEND_WORKER_LEAD_CAPI !== 'false',
       },
       200,
@@ -311,6 +313,10 @@ async function handleTrack(request, env, corsHeaders, ctx) {
   const { deduped } = await work;
   return jsonResponse({ ok: true, deduped }, 200, corsHeaders);
 }
+
+// How the browser reported an event: server only, or also through the browser Pixel under the same event id. Anything
+// else is an old cached client.
+const TRACK_CHANNEL_COUNTERS = { server_only: 'server_only_events', browser_and_server: 'browser_and_server_events' };
 
 // Telemetry storage is best effort. A KV outage must never suppress a Meta send.
 async function trackBookkeeping(work, fallback = undefined) {
@@ -413,7 +419,8 @@ async function recordAndSend({ request, env, body, eventName, eventId, writes })
     const sessionSeenToday =
       isVisitEvent && sid ? await trackBookkeeping(() => rememberDailySeen(env, today, 'session', sid), false) : false;
     await Promise.all([
-      safeBumpCounter(env, today, 'meta', body.channel === 'server_only' ? 'server_only_events' : 'legacy_pixel_events'),
+      safeBumpCounter(env, today, 'meta', Object.prototype.hasOwnProperty.call(TRACK_CHANNEL_COUNTERS, body.channel)
+        ? TRACK_CHANNEL_COUNTERS[body.channel] : 'legacy_pixel_events'),
       testEventCode ? safeBumpCounter(env, today, 'meta', 'test_event_code') : null,
       safeBumpCounter(env, today, 'event', eventName),
       safeBumpCounter(env, today, 'event', `${eventName}:browser`),

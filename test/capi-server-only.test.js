@@ -33,7 +33,11 @@ test('replayed server event is deduped before Graph; transition counters disting
   assert.deepEqual(await (await handleCapi(request(body), env, {})).json(), { ok: true, deduped: true });
   assert.equal(calls.length, 1);
   await handleCapi(request({ eventId: 'evt_cached_legacy_pixel' }), env, {});
+  await handleCapi(request({ eventId: 'evt_browser_and_server', channel: 'browser_and_server' }), env, {});
   assert.equal(counter(env, 'server_only_events'), 1); assert.equal(counter(env, 'legacy_pixel_events'), 1);
+  assert.equal(counter(env, 'browser_and_server_events'), 1, 'events the browser Pixel also fired');
+  await handleCapi(request({ eventId: 'evt_proto_channel', channel: 'constructor' }), env, {});
+  assert.equal(counter(env, 'legacy_pixel_events'), 2, 'an unknown channel name counts as a cached client');
 });
 
 test('per-request test code requires the flag and valid format; global test behavior survives', async (t) => {
@@ -85,11 +89,11 @@ test('known visitor matching is off by default and stores only hashes after an a
   }
 });
 
-test('health exposes injection mode, server-only browser tracking and the server Lead switch', async () => {
+test('health exposes injection mode, the browser Pixel and the server Lead switch', async () => {
   for (const value of [undefined, 'true', 'false']) {
     const env = { ...envFor(), ZARAZ_MODE: 'canary', SEND_WORKER_LEAD_CAPI: value };
     const health = await (await handleCapi(new Request('https://autolander.ai/capi/health'), env, {})).json();
-    assert.equal(health.zarazMode, 'canary'); assert.equal(health.browserPixel, false);
+    assert.equal(health.zarazMode, 'canary'); assert.equal(health.browserPixel, true);
     assert.equal(health.sendsWorkerLead, value !== 'false'); assert.equal(health.testEventCode, null);
   }
 });

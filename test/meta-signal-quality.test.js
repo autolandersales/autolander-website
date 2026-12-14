@@ -512,18 +512,27 @@ test('download clicks and landing content emit only truthful Meta signals', asyn
   assert.equal((appSource.match(/trackCustom\('OutboundClick'/g) || []).length, 3);
   assert.match(appSource, /action: 'download_installer'/);
   assert.match(appSource, /action: 'open_installed_app'/);
-  assert.doesNotMatch(appSource, /ViewContent|FEATURES_VIEW_STORAGE_KEY|featuresSectionRef|IntersectionObserver/);
+  // One ViewContent, for the home page's landing view (Issues Tracker #252); still none from scrolling a section.
+  assert.equal((appSource.match(/ViewContent/g) || []).length, 2, 'the event and its comment');
+  assert.match(appSource, /track\('ViewContent', \{ content_name: 'home_page', content_category: 'home' \}\)/);
+  assert.doesNotMatch(appSource, /FEATURES_VIEW_STORAGE_KEY|featuresSectionRef|IntersectionObserver/);
   assert.doesNotMatch(deferredSource, /featuresSectionRef/);
   assert.match(deferredSource, /<section id="features"/);
   assert.match(wranglerSource, /pattern = "www\.autolander\.ai\/\*"/);
 
-  assert.doesNotMatch(thankYouSource, /fbq|fbevents|PIXEL_ID|\/capi\/confirm|'Lead'/);
+  // The thank-you page fires one Pixel event, PageView, beside its server PageView; never a Lead, never /capi/confirm.
+  assert.doesNotMatch(thankYouSource, /\/capi\/confirm|'Lead'/);
+  assert.equal((thankYouSource.match(/fbq\('track'/g) || []).length, 1);
+  assert.match(thankYouSource, /fbq\('track', 'PageView', \{\}, \{ eventID: pageViewId \}\)/);
+  assert.doesNotMatch(thankYouSource, /fbq\('trackCustom'|fbq\('trackSingle'/);
   assert.match(thankYouSource, /location\.origin !== 'https:\/\/autolander\.ai'/);
   assert.match(thankYouSource, /location\.origin !== 'https:\/\/www\.autolander\.ai'/);
   assert.doesNotMatch(thankYouSource, /vid \|\| bt/);
   assert.doesNotMatch(thankYouSource, /facebook\.com\/tr\?id=/);
 
   assert.match(trackerSource, /isProductionMetaUrl/);
+  // The Pixel lives in src/lib/meta-pixel.js; the tracker only hands it the events and their ids.
   assert.doesNotMatch(trackerSource, /fbq|canonicalMetaExternalId/);
+  assert.match(trackerSource, /pixelEvent\(event, params, eventId\)/);
   assert.doesNotMatch(viteSource, /fbevents|facebook\.com\/tr/);
 });

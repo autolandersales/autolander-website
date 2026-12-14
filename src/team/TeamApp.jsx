@@ -3,7 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { HEADLINE_SEGMENTS, MANAGER_VIEW_VARIANTS, SUBS, TEAM_META } from '../../shared/team-content.js';
 import SiteFooter from '../components/SiteFooter.jsx';
 import SiteNav from '../components/SiteNav.jsx';
-import { trackCustom } from '../lib/tags.js';
+import { track, trackCustom } from '../lib/tags.js';
 import {
   Beam, DashboardSection, DemoSection, FaqSection, FeedStrip, FinalCta, FloorCheck, Grad, HowItWorks,
   PricingSection, ProblemSection, ProofSection, TeamHero, TeamMobileCtaBar,
@@ -82,6 +82,15 @@ export default function TeamApp({ prerendered = false, restHtml = '', variant: p
     }
     robots.setAttribute('content', 'noindex, follow');
   }, []);
+
+  // ViewContent for the landing view, with the ad's ?v= hook (Issues Tracker #252): browser Pixel and server, one
+  // event id. A task later, so the page's PageView (main.jsx, or Root when it mounts this app) always goes first.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      track('ViewContent', { content_name: 'team_page', content_category: 'team', page_variant: variant });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [variant]);
 
   const warmDemoApplication = useCallback(() => {
     loadDemoApplication().catch(() => {});

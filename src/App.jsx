@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
-import { newEventId, trackCustom } from './lib/tags.js';
+import { newEventId, track, trackCustom } from './lib/tags.js';
 import { openSignupHandoff } from './lib/signup-handoff.js';
 import Hero from './sections/Hero.jsx';
 import TrustStrip from './sections/TrustStrip.jsx';
@@ -110,6 +110,16 @@ export default function App() {
   const [pendingDeferredSection, setPendingDeferredSection] = useState('');
   const lastNavScrollYRef = useRef(0);
   const isMonthlyBilling = !isAnnual;
+
+  // ViewContent for the home page's landing view (Issues Tracker #252): browser Pixel and server, one event id. Only
+  // on '/' (App also renders unknown paths), and a task later so Root's PageView goes first.
+  useEffect(() => {
+    if (window.location.pathname !== '/') return undefined;
+    const timer = window.setTimeout(() => {
+      track('ViewContent', { content_name: 'home_page', content_category: 'home' });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const hash = window.location.hash.toLowerCase();

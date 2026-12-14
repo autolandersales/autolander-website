@@ -62,13 +62,15 @@ async function trackerModule() {
     .replace("'../../shared/meta-signal.js'", JSON.stringify(sharedUrl))
     .replace("'../../shared/tracking-scope.js'", JSON.stringify(new URL('../shared/tracking-scope.js', import.meta.url).href))
     .replace("'./tracking-qa.js'", JSON.stringify(new URL('../src/lib/tracking-qa.js', import.meta.url).href))
+    // A fresh Pixel module per test: the Pixel starts once per page.
+    .replace("'./meta-pixel.js'", JSON.stringify(new URL(`../src/lib/meta-pixel.js?tracking=${crypto.randomUUID()}`, import.meta.url).href))
     .replaceAll('import.meta.env', JSON.stringify({
       MODE: 'production', VITE_META_PIXEL_ID: '123456789', VITE_CAPI_URL: 'https://autolander.ai',
     }));
   return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 }
 
-test('first PageView seeds _fbp and sends one server event', async (t) => {
+test('first PageView seeds _fbp, then the Pixel and the server send it under one event id', async (t) => {
   const harness = browser(t);
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
@@ -79,15 +81,51 @@ test('first PageView seeds _fbp and sends one server event', async (t) => {
   pageView();
 
   assert.match(harness.jar.get('_fbp'), /^fb\.1\.\d{13}\.\d+$/);
-  assert.equal(harness.pixel.length, 0);
   assert.equal(requests.length, 1, 'server delivery starts synchronously without a timer');
   assert.equal(requests[0].body.event, 'PageView');
   assert.equal(requests[0].body.fbp, harness.jar.get('_fbp'));
-  assert.equal(requests[0].body.channel, 'server_only');
+  assert.equal(requests[0].body.channel, 'browser_and_server');
   assert.equal(requests[0].init.keepalive, true);
   assert.equal(requests[0].init.priority, 'low');
   assert.equal(harness.listeners.some(([event]) => event === 'scroll'), false);
   assert.deepEqual(harness.timers.map(([, delay]) => delay), [15000]);
+
+  // The Pixel (already on this page, so no second loader) gets init, then the same PageView under the same id, with
+  // the same _fbp the server copy carries.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(harness.pixel.map(({ args }) => args[0]), ['init', 'track']);
+  assert.equal(harness.pixel[0].args[1], '123456789');
+  assert.match(harness.pixel[0].args[2].external_id, /^[a-f0-9]{64}$/);
+  assert.deepEqual(harness.pixel[1].args.slice(1), ['PageView', {}, { eventID: requests[0].body.eventId }]);
+  assert.equal(harness.pixel[1].fbp, requests[0].body.fbp);
+});
+
+test('a page without the Pixel (a checkout link) and events the browser never sends stay server-only', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
+    return Response.json({ ok: true });
+  });
+  const pay = browser(t, { url: 'https://autolander.ai/pay/tok_abcdefghijklmnop' });
+  const onPay = await trackerModule();
+  onPay.pageView();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(pay.pixel.length, 0, 'the Pixel would send the token in the address');
+  assert.equal(requests[0].body.channel, 'server_only');
+
+  const team = browser(t, { url: 'https://autolander.ai/team/?v=51' });
+  const onTeam = await trackerModule();
+  onTeam.trackCustom('OutboundClick', { content_name: 'download' });
+  onTeam.track('Lead', {});
+  onTeam.trackCustom('ApplicationOpened', { content_name: 'demo_application' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(requests.slice(1).map(({ body }) => [body.event, body.channel]), [
+    ['OutboundClick', 'server_only'],
+    ['Lead', 'server_only'],
+    ['ApplicationOpened', 'browser_and_server'],
+  ]);
+  assert.deepEqual(team.pixel.map(({ args }) => [args[0], args[1]]), [['init', '123456789'], ['trackCustom', 'ApplicationOpened']]);
+  assert.equal(team.pixel[1].args[3].eventID, requests[3].body.eventId);
 });
 
 test('CAPI response bodies are drained', async (t) => {
@@ -227,7 +265,7 @@ test('the build never injects fbevents.js and preserves preview gating', async (
   assert.match(preview, /noindex, nofollow/);
 });
 
-test('thank-you sends one server PageView and never a browser Lead', async (t) => {
+test('thank-you sends one PageView from the Pixel and the server under one id, and never a Lead', async (t) => {
   const harness = browser(t, {
     url: `https://autolander.ai/thank-you?bt=${'a'.repeat(32)}&keep=1#done`,
     cookies: { al_vid: 'v_abcdefghijklmnopqrstuv', al_attr: JSON.stringify({
@@ -241,7 +279,7 @@ test('thank-you sends one server PageView and never a browser Lead', async (t) =
   const script = html.match(/<!-- Meta CAPI PageView -->\s*<script>([\s\S]*?)<\/script>/)[1];
   const requests = [];
   const context = {
-    ...window, document, crypto, URLSearchParams, Uint32Array,
+    ...window, document, crypto, URLSearchParams, Uint32Array, Uint8Array, TextEncoder, Promise,
     history: { state: { keep: 1 }, replaceState: (state, title, url) => {
       assert.deepEqual(state, { keep: 1 });
       context.location = new URL(url, context.location);
@@ -252,7 +290,7 @@ test('thank-you sends one server PageView and never a browser Lead', async (t) =
   vm.runInNewContext(scrub, context);
   assert.equal(context.location.href, 'https://autolander.ai/thank-you?keep=1#done');
   vm.runInNewContext(script, context);
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(requests.length, 1);
   assert.ok(requests[0].url.endsWith('/capi/track'));
   const serverPageView = requests[0].body;
@@ -262,10 +300,37 @@ test('thank-you sends one server PageView and never a browser Lead', async (t) =
   assert.equal(serverPageView.utms.utm_source, 'meta');
   assert.equal(serverPageView.firstTouch.utm_medium, 'paid_social');
   assert.equal(serverPageView.page.landing_page, 'https://autolander.ai/first');
-  assert.equal(serverPageView.channel, 'server_only');
+  assert.equal(serverPageView.channel, 'browser_and_server');
   assert.doesNotMatch(serverPageView.sourceUrl, /bt=/);
-  assert.equal(harness.pixel.length, 0);
-  assert.doesNotMatch(html, /fbq|fbevents|PIXEL_ID|\/capi\/confirm|'Lead'/);
+  // The Pixel copy: init with the same hashed external_id the Worker derives from al_vid, then PageView only.
+  // (The page script runs in its own realm, so its objects are compared by value.)
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(harness.pixel.map(({ args }) => args[0]), ['init', 'track']);
+  assert.deepEqual(plain(harness.pixel[0].args.slice(0, 2)), ['init', '2087440198847151']);
+  assert.equal(
+    harness.pixel[0].args[2].external_id,
+    await sha256Hex('2087440198847151:v_abcdefghijklmnopqrstuv'),
+  );
+  assert.deepEqual(plain(harness.pixel[1].args.slice(1)), ['PageView', {}, { eventID: serverPageView.eventId }]);
+  assert.doesNotMatch(html, /\/capi\/confirm|'Lead'|facebook\.com\/tr/);
+  assert.equal((html.match(/fbq\('track'/g) || []).length, 1, 'PageView is the only event this page fires');
+});
+
+test('thank-you still sends the server PageView when the Pixel block fails', async (t) => {
+  browser(t, { url: 'https://autolander.ai/thank-you' });
+  const html = await readFile(new URL('../public/thank-you.html', import.meta.url), 'utf8');
+  const script = html.match(/<!-- Meta CAPI PageView -->\s*<script>([\s\S]*?)<\/script>/)[1];
+  const requests = [];
+  const context = {
+    ...window, document, crypto, URLSearchParams, Uint32Array, Uint8Array, Promise,
+    fbq: () => { throw new Error('a broken Pixel'); },
+    fetch: async (url, init) => { requests.push(JSON.parse(init.body)); return Response.json({ ok: true }); },
+  };
+  context.window = context;
+  vm.runInNewContext(script, context);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].event, 'PageView');
 });
 
 const leadBody = {

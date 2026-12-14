@@ -10,6 +10,21 @@ const PRODUCTION_META_ORIGINS = Object.freeze([
 
 const VISITOR_ID_PATTERN = /^v_[a-z0-9]{12,40}$/i;
 
+// The events the browser Pixel fires beside the Worker's server copy, under the same event id (src/lib/meta-pixel.js),
+// and the fbq method for each. Never a conversion: Lead, Schedule, Purchase and the rest come only from verified
+// server paths (worker/src/capi/validators.js refuses them from the browser).
+export const BROWSER_PIXEL_EVENTS = Object.freeze({
+  PageView: 'track',
+  ViewContent: 'track',
+  EngagedVisit: 'trackCustom',
+  ApplicationOpened: 'trackCustom',
+  VideoProgress: 'trackCustom',
+});
+
+export function browserPixelMethod(event) {
+  return Object.prototype.hasOwnProperty.call(BROWSER_PIXEL_EVENTS, event) ? BROWSER_PIXEL_EVENTS[event] : '';
+}
+
 export function isProductionMetaHostname(value) {
   const hostname = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return PRODUCTION_META_HOSTNAMES.includes(hostname);

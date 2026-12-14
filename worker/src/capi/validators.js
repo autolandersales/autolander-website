@@ -17,6 +17,8 @@ const ALLOWED_CUSTOM_EVENTS = new Set([
   'ScrollDepth',
   'ReferralCodeCopied',
   'OutboundClick',
+  // /team/ clip progress, 25 / 50 / 75 / 100 percent (src/lib/youtube-progress.js).
+  'VideoProgress',
 ]);
 
 const VID_PATTERN = /^v_[a-z0-9]{12,40}$/i;
