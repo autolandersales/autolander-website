@@ -20,6 +20,12 @@ const ROLES = ['Owner', 'Manager', 'Sales Rep'];
 // The /team form's wording for the same three roles. Only the labels change: the value sent stays
 // Owner / Manager / Sales Rep (the Worker and the Meta custom conversions match on it).
 const TEAM_ROLE_LABELS = { Owner: 'Owner / Dealer principal', Manager: 'GM / Sales manager', 'Sales Rep': 'Salesperson' };
+// What the /team form says once it is sent. The 'at a computer' note lives here, after submit, not on the page:
+// most team visitors apply from a phone, and only the demo itself needs a computer.
+const TEAM_SUCCESS = {
+  body: 'Watch for the link we send you to pick your time.',
+  computer: 'Pick a time you’ll be at a computer. AutoLander runs on Windows or Mac, not on a phone, and the demo happens on your screen.',
+};
 const VEHICLE_COUNTS = ['1-50', '51-150', '151+'];
 
 const initialForm = {
@@ -170,7 +176,7 @@ export default function DemoApplication({ onClose, formContext = '', pageVariant
           </h2>
           <p className="mt-2 text-sm font-medium leading-relaxed text-slate-400">
             {isTeam
-              ? 'Send this and pick your time from the text we send you.'
+              ? 'Send this, then pick your time from the link we send you.'
               : 'Submit your information. If AutoLander is a fit, we will reach out with the next steps.'}
           </p>
         </div>
@@ -356,8 +362,9 @@ export default function DemoApplication({ onClose, formContext = '', pageVariant
             </div>
             <h3 className="text-2xl font-black uppercase italic text-white">Application received</h3>
             <p className="max-w-sm text-sm leading-relaxed text-slate-400">
-              Our team is reviewing your request now. If there is a fit, a rep will reach out shortly.
+              {isTeam ? TEAM_SUCCESS.body : 'Our team is reviewing your request now. If there is a fit, a rep will reach out shortly.'}
             </p>
+            {isTeam && <p className="max-w-sm text-sm font-semibold leading-relaxed text-amber-100">{TEAM_SUCCESS.computer}</p>}
           </div>
         )}
 

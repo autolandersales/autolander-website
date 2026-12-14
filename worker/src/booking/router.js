@@ -1350,8 +1350,10 @@ async function recordLeadEvent({
   const alreadySeen = await wasEventSeen(env, eventId).catch(() => false);
   if (alreadySeen) return;
 
-  // The 'already sent' marker is written only after Meta accepted the Lead (in sendPromise below), so a failed
-  // send is never remembered as sent. With SEND_WORKER_LEAD_CAPI 'false' nothing is sent and it is written at once.
+  // Claim the event before anything is counted or sent, so a second request for the same submission (a double tap,
+  // a network retry) neither counts the Lead twice nor sends it twice. A Lead whose send fails is not sent again
+  // later either way: a repeat submit is answered from the stored response (handleApply). Hence the retry below.
+  await markEventSeen(env, eventId).catch(() => {});
   const keys = attributionKeys(lead.utms);
   const hour = new Date().getUTCHours().toString().padStart(2, '0');
   await Promise.all([
@@ -1385,10 +1387,7 @@ async function recordLeadEvent({
     console.error('[api/apply] lead analytics write failed', String(err).slice(0, 200));
   });
 
-  if (env.SEND_WORKER_LEAD_CAPI === 'false') {
-    await markEventSeen(env, eventId).catch(() => {});
-    return;
-  }
+  if (env.SEND_WORKER_LEAD_CAPI === 'false') return;
 
   const capiEvent = buildEvent({
     name: 'Lead',
@@ -1411,11 +1410,12 @@ async function recordLeadEvent({
 
   const sendPromise = (async () => {
     let result = await sendEvents(env, [capiEvent], { testEventCode: metaTestEventCode });
-    // One retry with the same event (same event_id), so Meta dedups it if the first send did land.
-    if (!result.ok && result.reason !== 'missing_credentials') {
+    // One retry with the same event and event_id (Meta dedups it if the first send did land), only for a failure a
+    // second try can fix: no response, a rate limit or a Meta server error. A 4xx rejection would fail again.
+    if (isRetryableMetaFailure(result)) {
+      await new Promise((resolve) => setTimeout(resolve, LEAD_RETRY_DELAY_MS));
       result = await sendEvents(env, [capiEvent], { testEventCode: metaTestEventCode });
     }
-    if (result.ok) await markEventSeen(env, eventId).catch(() => {});
     if (result.ok && env.ENRICH_KNOWN_VISITOR_MATCHING === 'true' && lead.vid) {
       const existing = await lookupVisitor(env, lead.vid).catch(() => null);
       await rememberVisitor(env, lead.vid, {
@@ -1427,6 +1427,15 @@ async function recordLeadEvent({
 
   if (ctx?.waitUntil) ctx.waitUntil(sendPromise);
   else await sendPromise;
+}
+
+const LEAD_RETRY_DELAY_MS = 400;
+
+// A failed Meta send that is worth one more try (recordLeadEvent): no response at all, a rate limit, a server error.
+function isRetryableMetaFailure(result) {
+  if (!result || result.ok) return false;
+  if (result.reason === 'fetch_error') return true;
+  return result.status === 429 || (result.status >= 500 && result.status <= 599);
 }
 
 async function buildUserData({
@@ -1558,7 +1567,7 @@ function buildApplicationNoteBody(lead) {
   const utms = lead.ghlUtms || lead.utms || {};
   const lines = [
     'AutoLander demo application received',
-    ...(lead.formContext === TEAM_FORM_CONTEXT ? [`Team page application (v=${lead.pageVariant || 'a'})`] : []),
+    ...(lead.formContext === TEAM_FORM_CONTEXT ? [`Team page application (v=${lead.pageVariant || 'unknown'})`] : []),
     '',
     'Applicant',
     noteLine('Full name', lead.fullName),

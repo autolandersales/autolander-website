@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CHIPS,
   DEMO_LINE,
+  HERO_APPLY_NOTE,
   EYEBROW,
   FAQ,
   FINAL_CTA,
@@ -137,7 +138,7 @@ export function TeamHero({ headline, sub, onBook, onWarm, onWatch, watch = 'auto
                 : <>Watch AutoPilot run <span className="text-slate-400">(60 sec)</span></>}
             </button>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-400">{FINAL_CTA.formNote}</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-400">{HERO_APPLY_NOTE}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-wider text-slate-400">
             {CHIPS.map((chip, index) => (
               <span key={chip} className={`flex items-center gap-1.5 ${index === 0 ? 'text-slate-200' : ''} ${index === CHIPS.length - 1 ? 'text-emerald-400' : ''}`}>
@@ -430,9 +431,6 @@ export function DemoSection({ onBook, onWarm }) {
               </div>
             </li>
           ))}
-          <li className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-sm leading-relaxed text-amber-100">
-            <span className="font-bold">Pick a time you’ll be at a computer.</span> AutoLander runs on Windows or Mac, not on a phone, and the demo happens on your screen.
-          </li>
         </ol>
       </div>
     </section>

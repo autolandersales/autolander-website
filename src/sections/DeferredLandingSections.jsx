@@ -82,7 +82,7 @@ const PRICING = [
       posts: "Build Your Team — Any Mix of Seats",
       team: true,
       features: [
-        "Everything in Pro",
+        "Each rep’s own plan, plus the team tools below",
         "Minimum 3 Seats — Any Tier Mix",
         "Starter $39 • Growth $59 • Pro $79 per seat",
         "Live Manager Dashboard",

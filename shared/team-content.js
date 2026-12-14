@@ -146,6 +146,8 @@ export const MANAGER_VIEW_VARIANTS = ['b', '41', '49', '50'];
 
 export const EYEBROW = 'Facebook Marketplace on AutoPilot · for dealers, GMs and sales managers with 3+ salespeople';
 export const DEMO_LINE = 'Free 15-minute demo: we post up to 5 of your own cars while you watch. If one of them sells, you’re already ahead.';
+// Under the hero's main button: most ad clicks are on a phone, and the form works there; the demo itself needs a computer.
+export const HERO_APPLY_NOTE = 'Apply from your phone in a minute. The 15-minute demo runs on a computer, on your own cars.';
 export const CHIPS = [
   'More than 200 dealerships on AutoLander',
   '5 free posts in your demo',
@@ -161,7 +163,7 @@ export const TIERS = [
 ];
 
 export const PLAN_LINES = [
-  'Each rep’s plan, plus the Manager Dashboard, team presence and post attribution',
+  'Each rep’s own plan, plus the team tools below',
   'Minimum 3 Seats, Any Tier Mix',
   'Starter $39 • Growth $59 • Pro $79 per seat',
   'Live Manager Dashboard',
